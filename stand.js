@@ -1,1 +1,1 @@
-export const STAND = 'aa99e6ea4a05';
+export const STAND = '627fba4ca310';

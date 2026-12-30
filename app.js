@@ -51,6 +51,9 @@ function merkmale(authData) {
   return `Nutzerprüfung=${f & 4 ? 'ja' : 'nein'} sicherbar=${f & 8 ? 'ja' : 'nein'} synchronisiert=${f & 16 ? 'ja' : 'nein'}`;
 }
 
+// Kennung des Passwortspeichers (AAGUID): steht in den Anmeldedaten ab Byte 37
+const speicherKennung = (authData) => [...new Uint8Array(authData).slice(37, 53)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
 async function passkeyAnlegen() {
   const salz = zufall(32);
   const c = await navigator.credentials.create({ publicKey: {
@@ -58,25 +61,29 @@ async function passkeyAnlegen() {
     user: { id: zufall(16), name: 'probe', displayName: 'Probe' },
     challenge: zufall(32),
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    hints: ['client-device'],
     authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
     extensions: { prf: { eval: { first: salz } } },
   } });
   const id = new Uint8Array(c.rawId);
-  await speicher('readwrite', (s) => { s.delete('paket'); s.put(salz, 'salz'); return s.put(id, 'id'); });
-  Object.assign(merk, { id, salz, paket: undefined });
+  const wege = c.response.getTransports?.() ?? [];
+  await speicher('readwrite', (s) => { s.delete('paket'); s.put(salz, 'salz'); s.put(wege, 'wege'); return s.put(id, 'id'); });
+  Object.assign(merk, { id, salz, wege, paket: undefined });
   const prf = c.getClientExtensionResults().prf;
-  await notiz(`1 Passkey angelegt: prf.enabled=${prf?.enabled ?? 'fehlt'}; ${merkmale(c.response.getAuthenticatorData())}`);
+  await notiz(`1 Passkey angelegt: prf.enabled=${prf?.enabled ?? 'fehlt'}; ${merkmale(c.response.getAuthenticatorData())}; Ort=${c.authenticatorAttachment ?? 'unbekannt'}; Wege=${wege.join('+') || 'keine'}; Speicher=${speicherKennung(c.response.getAuthenticatorData())}`);
 }
 
 async function entsperren() {
-  const { id, salz } = merk;
+  const { id, salz, wege } = merk;
   if (!id) throw new Error('erst Schritt 1');
+  const seit = performance.now();
   const c = await navigator.credentials.get({ publicKey: {
     challenge: zufall(32),
-    allowCredentials: [{ type: 'public-key', id }],
+    allowCredentials: [{ type: 'public-key', id, ...(wege?.length ? { transports: wege } : {}) }],
+    hints: ['client-device'],
     userVerification: 'required',
     extensions: { prf: { eval: { first: salz } } },
-  } });
+  } }).catch((e) => { throw new Error(`${e.name} nach ${Math.round(performance.now() - seit)} ms: ${e.message}`); });
   const ergebnis = c.getClientExtensionResults().prf?.results?.first;
   const info = merkmale(c.response.authenticatorData);
   if (!ergebnis) throw new Error(`kein PRF-Ergebnis (${info})`);
@@ -135,7 +142,7 @@ if (navigator.serviceWorker) {
   navigator.serviceWorker.addEventListener('controllerchange', zeige);
   navigator.serviceWorker.register('sw.js').catch((e) => notiz(`Offline-Vorrat FEHLER: ${e.message}`));
 }
-for (const k of ['id', 'salz', 'paket']) merk[k] = await lies(k);
+for (const k of ['id', 'salz', 'wege', 'paket']) merk[k] = await lies(k);
 await notiz(`Seitenstart (Stand ${STAND}): ${start}`);
 for (const b of document.querySelectorAll('button')) b.disabled = false;
 document.body.dataset.bereit = 'ja';
