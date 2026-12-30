@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Passkey-Probe</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="stil.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <h1>Passkey-Probe</h1>
+  <p>Nur erfundene Daten. Nichts wird übertragen.</p>
+  <label for="abfrage">Nach jedem Schritt: Welche Abfrage kam?</label>
+  <select id="abfrage">
+    <option value="" disabled selected>bitte wählen</option>
+    <option>Gesicht</option>
+    <option>Fingerabdruck</option>
+    <option>Gerätecode</option>
+    <option>Windows-Hello-PIN</option>
+    <option>keine Abfrage</option>
+  </select>
+  <button disabled id="eintragen">Abfrage eintragen</button>
+  <button disabled id="anlegen">1 · Passkey anlegen</button>
+  <button disabled id="paket">2 · Paket anlegen</button>
+  <button disabled id="oeffnen">3 · Öffnen</button>
+  <button disabled id="gegenprobe">4 · Gegenprobe</button>
+  <p id="inhalt" role="status"></p>
+  <button disabled id="kopieren">Ergebnis kopieren</button>
+  <pre id="protokoll"></pre>
+</body>
+</html>
